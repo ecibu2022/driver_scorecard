@@ -46,7 +46,7 @@ Requirements: Flutter 3.47.9 (pinned in `pubspec.yaml`), Android SDK, JDK 17.
 | iOS | Builds in CI (`--no-codesign`) | Needs an Apple team to sign and install |
 | macOS | Builds in CI, runs locally | Uses the legacy Keychain, so no provisioning profile is needed |
 | Windows | Builds in CI | Tokens in Windows Credential Manager |
-| Linux | Builds in CI | Needs `libsecret-1-dev`, `libgtk-3-dev`, `ninja-build` |
+| Linux | Builds in CI | Needs `libsecret-1-dev`, `libgtk-3-dev`, `libcurl4-openssl-dev` (Sentry's native SDK), `ninja-build` |
 | Web | **Not supported** | The API sends no CORS headers (a preflight `OPTIONS` returns 405), so browsers block every call. It would also need drift's WASM setup, and browser storage is weaker for tokens. |
 
 ```bash
