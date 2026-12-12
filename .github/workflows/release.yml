@@ -56,53 +56,43 @@ jobs:
           echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
-      - name: Build the APKs
+      - name: Build the APK
         env:
           # Optional: crash reporting is off in builds without it.
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
-          COMMON="--release --obfuscate --split-debug-info=build/symbols \
+          # One APK for every Android phone: 64-bit and 32-bit ARM. x86_64
+          # (Intel emulators, some Chromebooks) would add ~8 MB for devices
+          # that are not phones; the README shows how to build it, or one
+          # smaller APK per processor type, from source.
+          flutter build apk --release --obfuscate --split-debug-info=build/symbols \
             --extra-gen-snapshot-options=--strip \
             --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json \
             --dart-define=SENTRY_DSN=$SENTRY_DSN \
+            --target-platform android-arm,android-arm64 \
             --build-name=${{ steps.version.outputs.name }} \
-            --build-number=${{ steps.version.outputs.code }}"
-          V=${{ steps.version.outputs.name }}
-          OUT=build/release-files
-          mkdir -p "$OUT"
-          # 1. The all-phones APK: 64-bit and 32-bit ARM, which is every
-          #    Android phone. x86_64 (Intel emulators, some Chromebooks) has
-          #    its own file below instead of adding ~10 MB here.
-          flutter build apk $COMMON --target-platform android-arm,android-arm64
-          cp build/app/outputs/flutter-apk/app-release.apk "$OUT/driver-scorecard-$V.apk"
-          # 2. One smaller APK per processor type.
-          flutter build apk $COMMON --split-per-abi
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "$OUT/driver-scorecard-$abi-$V.apk"
-          done
+            --build-number=${{ steps.version.outputs.code }}
+          mkdir -p build/release-files
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "build/release-files/driver-scorecard-${{ steps.version.outputs.name }}.apk"
 
-      - name: Verify signatures
+      - name: Verify signature
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          for f in build/release-files/*.apk; do
-            "$APKSIGNER" verify --print-certs "$f" | head -1
-          done
+          "$APKSIGNER" verify --print-certs build/release-files/*.apk | head -1
           ls -lh build/release-files | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # GitHub lists assets by name, so the all-phones APK
-      # (driver-scorecard-1.0.0.apk) comes first: a digit sorts before the
-      # letters that start the per-processor names. GitHub shows each SHA-256.
+      # GitHub shows the SHA-256 of each asset on the release page.
       - uses: softprops/action-gh-release@v2
         with:
           files: build/release-files/*.apk
           generate_release_notes: true
           body: |
-            **Install:** download `driver-scorecard-${{ steps.version.outputs.name }}.apk`, the first file below. It works on every Android phone (Android 7.0 and later).
+            **Install:** download `driver-scorecard-${{ steps.version.outputs.name }}.apk`. It works on every Android phone (Android 7.0 and later, 64-bit and 32-bit).
 
-            The other files are smaller builds for one processor type, if you know your phone's:
-            - `driver-scorecard-arm64-v8a-…`: 64-bit phones (most phones from 2017 on)
-            - `driver-scorecard-armeabi-v7a-…`: 32-bit phones (older and Android Go phones)
-            - `driver-scorecard-x86_64-…`: Intel emulators and some Chromebooks
+            **Check the download:** compare its SHA-256, shown next to the file below, with `shasum -a 256 driver-scorecard-${{ steps.version.outputs.name }}.apk` (macOS/Linux) or `certutil -hashfile driver-scorecard-${{ steps.version.outputs.name }}.apk SHA256` (Windows).
+
+            Smaller builds for one processor type (about 10 MB each), or one for Intel emulators, can be built from source: see "Build a smaller APK" in the README.
 
       - name: Upload symbols to Sentry (readable crash stack traces)
         env:

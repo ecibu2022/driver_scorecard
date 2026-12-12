@@ -4,7 +4,7 @@ An offline-first Android app (Flutter) that shows a Klan Logistics driver how th
 
 > Drivers use low-cost phones on poor or no network. The app is built for that: it opens instantly from saved data, refreshes in the background, uses ETags so an unchanged scorecard costs almost no data, and keeps working when the signal drops or the session ends.
 
-**Install:** grab the latest APK from [Releases](../../releases) (built and signed by this repo's CI). It installs on any Android phone or tablet running Android 7.0 or newer (API 24+, about 99% of phones in use), on every screen size and density, and on 32-bit and 64-bit ARM processors (every Android phone): `driver-scorecard-<version>.apk`, about 18 MB, the first file on the release. Smaller files for one processor type sit under it: `arm64-v8a` (9.9 MB, 64-bit phones), `armeabi-v7a` (9.4 MB, 32-bit and Android Go phones) and `x86_64` (10.2 MB, Intel emulators and some Chromebooks).
+**Install:** grab the latest APK from [Releases](../../releases) (built and signed by this repo's CI). It installs on any Android phone or tablet running Android 7.0 or newer (API 24+, about 99% of phones in use), on every screen size and density, and on 32-bit and 64-bit ARM processors (every Android phone): `driver-scorecard-<version>.apk`, about 17 MB, the only file on the release. To check the download, compare `shasum -a 256 driver-scorecard-<version>.apk` (Windows: `certutil -hashfile driver-scorecard-<version>.apk SHA256`) with the SHA-256 GitHub shows next to the file. Smaller per-processor builds can be made from source: see [Build a smaller APK](#build-a-smaller-apk).
 
 ### Screenshots
 
@@ -77,6 +77,21 @@ dart run build_runner build -d
 
 Sign-in credentials are never in this repository.
 
+### Build a smaller APK
+
+The release has one APK for every phone. One processor type alone is about half the size; build it from source with the [Flutter version in `pubspec.yaml`](pubspec.yaml):
+
+```sh
+flutter build apk --release --split-per-abi
+# build/app/outputs/flutter-apk/
+#   app-arm64-v8a-release.apk     ~9.9 MB  64-bit phones (most phones from 2017 on)
+#   app-armeabi-v7a-release.apk   ~9.4 MB  32-bit phones (older and Android Go)
+#   app-x86_64-release.apk       ~10.2 MB  Intel emulators and some Chromebooks
+shasum -a 256 build/app/outputs/flutter-apk/*.apk   # checksums to share with them
+```
+
+Not sure which one a phone needs? `adb shell getprop ro.product.cpu.abi` prints it. Without `android/key.properties` these are signed with the debug key, so they cannot update an installed release build (uninstall it first).
+
 ---
 
 ## Architecture
@@ -117,6 +132,7 @@ lib/
 - **Background refresh (Android WorkManager).** While the driver is signed in, the Score Card (`/me` and `/me/performance`) and then page 1 of the records for each of the driver's areas are refreshed every 2 hours, only when the phone has a network connection and the battery isn't low. Opening the app then shows recent numbers and records at once, even if the phone is offline by then; ETags make an unchanged page cost a few hundred bytes. The Score Card decides the outcome: a failure caused by the network (offline, timeout, 503, 429) is retried with exponential backoff, one that retrying can't fix (session over) is not, and a records failure never triggers a retry. Records fetching stops at the first network failure, as it does in the app. The schedule starts at sign-in and is cancelled at sign-out or when the session ends. Because refresh tokens are single-use, the background run never refreshes while the app itself is open, and the app reads the refresh token from the Keystore (not memory) before every refresh, so it always uses the latest one. *Build note:* `flutter run` prints a warning that `workmanager_android` applies the Kotlin Gradle Plugin. That comes from the plugin (0.10.9, the latest, still does) and only warns about future Flutter versions; the build is unaffected. Upgrade the plugin when a version with built-in Kotlin is out.
 
 ### Sessions and tokens
+- **A sign-in lasts 4 days.** The API issues a 10-minute access token and a 4-day session (`refresh_expires_in`). The app refreshes the access token on its own, so the driver signs in at most once every 4 days. Refreshing does not extend the session. This short-token, long-session split is the usual OAuth 2.0 pattern: a stolen access token is useful for minutes, and a lost phone stops getting data within 4 days.
 - The **access token** is kept in memory only. The **refresh token** and the session's end time are stored in the Android Keystore (`flutter_secure_storage`). The password is never stored.
 - **Refresh tokens rotate, and reusing one ends the session.** Only one refresh can run at a time: concurrent 401s share it, then replay. The new refresh token is saved before it is used. (Test: *five concurrent 401s cause exactly one refresh*.)
 - The token is refreshed ahead of time, 30 s before the access token expires.
@@ -127,7 +143,7 @@ lib/
 ### Security
 - HTTPS only: a network security config with cleartext disabled.
 - `allowBackup=false` and data-extraction rules keep tokens and cached driver data out of cloud backup and device transfer.
-- **One small APK for every phone: about 18 MB** (it was 66.5 MB). Release builds are shrunk with R8, Dart is obfuscated and stripped, native libraries are stored compressed (Android's default keeps them uncompressed, which doubled the size), the unused Cupertino icon font is gone, and only ARM is built: 64-bit and 32-bit, which covers every Android phone. x86_64 (Intel emulators, a few Chromebooks) would add about 10 MB, so it has its own file instead, and the all-phones APK also leaves out the x86_64 libraries plugins bring along (alone, they would make an x86_64 device pick that folder and fail to start). The encrypted database is SQLite3 Multiple Ciphers rather than SQLCipher: the same kind of encryption without bundling OpenSSL, half the size (1 MB instead of 1.9 MB per processor type). Sentry's native C crash module is left out (the app has no C code of its own; Dart and Java crashes are still reported). What remains is about 9 MB per processor type: the Flutter engine (5.5 MB, the same in every Flutter app), the app with Flutter's framework (2.2 MB, of which this app's own code is about 0.25 MB) and the encrypted SQLite (1 MB). Going lower would mean dropping 32-bit phones (about 10 MB) or the encryption. Debug builds still include every ABI for emulators. Symbols are kept as a CI artifact so stack traces can still be read.
+- **One small APK for every phone: about 17 MB** (it was 66.5 MB). Release builds are shrunk with R8, Dart is obfuscated and stripped, native libraries are stored compressed (Android's default keeps them uncompressed, which doubled the size), the unused Cupertino icon font is gone, and only ARM is built: 64-bit and 32-bit, which covers every Android phone. x86_64 (Intel emulators, a few Chromebooks) would add about 8 MB for devices that are not phones, so it is left out (it can be built from source, see [Build a smaller APK](#build-a-smaller-apk)), and the APK also leaves out the x86_64 libraries plugins bring along (alone, they would make an x86_64 device pick that folder and fail to start). The encrypted database is SQLite3 Multiple Ciphers rather than SQLCipher: the same kind of encryption without bundling OpenSSL, half the size (1 MB instead of 1.9 MB per processor type). Sentry's native C crash module is left out (the app has no C code of its own; Dart and Java crashes are still reported). What remains is about 9 MB per processor type: the Flutter engine (5.5 MB, the same in every Flutter app), the app with Flutter's framework (2.2 MB, of which this app's own code is about 0.25 MB) and the encrypted SQLite (1 MB). Going lower would mean dropping 32-bit phones (about 10 MB) or the encryption. Debug builds still include every ABI for emulators. Symbols are kept as a CI artifact so stack traces can still be read.
 - **The cache is encrypted (SQLite3 Multiple Ciphers, ChaCha20-Poly1305).** The SQLite file holding the driver's scorecard and records is encrypted with a random 256-bit key, made on first launch and kept in the Android Keystore. Copied off the phone, the file is unreadable. The encrypted build is selected through `package:sqlite3`'s build hook (`hooks: user_defines: sqlite3: source: sqlite3mc` in `pubspec.yaml`, prebuilt and hash-checked); it was SQLCipher, which does the same job but bundles OpenSSL and is twice the size. Password stretching is set to one round, because the key is already 256 random bits and stretching would only slow start-up. The app refuses to open the cache if the encrypted build isn't linked, rather than silently storing it in the clear. A cache from before encryption, or one whose key is lost, is deleted and rebuilt from the server on the next sync: it is only a copy.
 - **Certificate pinning on the ISRG roots, with a backup pin.** The app trusts only Let's Encrypt's root certificates for the API, not every CA on the phone, so a compromised CA or a company proxy certificate installed on the phone can't read or change the driver's traffic. The API's chain today is `cms.klanlogistics.com` ← YE2 ← Root YE, cross-signed by ISRG Root X2, itself cross-signed by ISRG Root X1. Pinned: **ISRG Root X2 and Root YE** (the ECDSA roots this chain uses) and, as the **backup, ISRG Root X1 and Root YR** (the RSA roots), so the app keeps working if the server switches key type or Let's Encrypt stops sending the cross-signs. Pinning roots, not the leaf, means the 90-day certificate renewals never break the app. If the API ever leaves Let's Encrypt, the new root must ship in an app update *before* the server switches. (Checked: the API connects; a site with another CA is refused at the TLS handshake.)
 - **Crash reporting with Sentry, using the uploaded symbols.** Release builds report crashes to Sentry when the `SENTRY_DSN` secret is set (crash reporting is off without it). Reports carry no driver data: no screenshots, no widget tree, no IP or user details, no performance tracing. The release workflow saves the Dart obfuscation map and uploads it with the split debug symbols (`sentry_dart_plugin`, needs `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`; skipped when they are missing), so stack traces from obfuscated builds are readable. Sentry's native C crash module (`sentry-android-ndk`) is excluded to keep the APK small: the app has no C code of its own.
@@ -201,7 +217,7 @@ Colours come from the Klan Logistics brand theme: purple `#522870` (primary) and
 |---|---|
 | `/me/performance` rejects `from`/`to` (400) | Only records are filtered by date |
 | Refresh tokens are single-use, and reuse ends the session | Single-flight refresh, token saved before use |
-| `refresh_expires_in` is an absolute session limit | Session end time stored; data kept readable after it |
+| Tokens: access 10 min (`expires_in: 600`), session 4 days from sign-in (`refresh_expires_in: 345600`), treated as an absolute limit | Access token refreshed silently 30 s early; session end time stored and not extended by refreshes; data kept readable after it, then the driver signs in again |
 | No CORS headers (`OPTIONS` → 405, no `Access-Control-Allow-Origin`) | No web build; native platforms only |
 | Dates are shifted per driver | Date picker limited to the driver's `period`; "today" is never used |
 | A delivery's `score` has no documented unit or range | Shown as a plain number ("Score 0.5"), not as a percentage |
@@ -239,7 +255,7 @@ Colours come from the Klan Logistics brand theme: purple `#522870` (primary) and
 ## CI/CD
 
 - **`ci.yml`** (push/PR): checks generated code is up to date, formatting, `analyze --fatal-infos`, tests with a coverage summary.
-- **`release.yml`** (tag `v*.*.*`): tests, signs with the release key from Secrets, builds the all-phones APK (32-bit and 64-bit ARM) and one APK per processor type (arm64-v8a, armeabi-v7a, x86_64), all obfuscated, verifies every signature with `apksigner`, publishes a GitHub Release with the all-phones APK listed first (GitHub shows each SHA-256), and uploads the debug symbols and Dart obfuscation map to Sentry (when the Sentry secrets are set).
+- **`release.yml`** (tag `v*.*.*`): tests, signs with the release key from Secrets, builds one obfuscated APK for every phone (32-bit and 64-bit ARM), verifies its signature with `apksigner`, publishes it as the only asset of a GitHub Release (GitHub shows its SHA-256; the release notes say how to check it), and uploads the debug symbols and Dart obfuscation map to Sentry (when the Sentry secrets are set).
 
 Setting up signing (once). Keep the keystore outside the repository; `*.jks` is also git-ignored:
 
