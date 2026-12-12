@@ -83,7 +83,7 @@ jobs:
           ls -lh build/release-files | tee -a "$GITHUB_STEP_SUMMARY"
 
       # GitHub shows the SHA-256 of each asset on the release page.
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: build/release-files/*.apk
           generate_release_notes: true
