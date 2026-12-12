@@ -71,6 +71,11 @@ jobs:
         uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
 
+      # flutter-action's setup script unpacks the SDK with unzip, which the
+      # Windows runner image does not include.
+      - if: runner.os == 'Windows'
+        run: choco install unzip -y --no-progress
+
       - if: matrix.target == 'linux'
         run: |
           sudo apt-get update
