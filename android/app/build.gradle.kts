@@ -21,6 +21,16 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    // Store native libraries compressed in the APK. The Android default
+    // (uncompressed, so they can be loaded in place) more than doubles the
+    // download: one universal APK carries the Flutter engine, the app and
+    // SQLCipher for three CPU types. Android unpacks them once at install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -61,6 +71,20 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
         }
+    }
+}
+
+// Release APKs are ARM only (every Android phone is 64-bit or 32-bit ARM;
+// x86_64 would add ~10 MB for emulators and a few Chromebooks). Flutter
+// builds the engine only for the ARM targets, but plugins still bring their
+// own x86_64 libraries: on their own they would make an x86_64 device pick
+// that folder and fail to start, so they are left out too. Debug builds keep
+// every ABI for emulators.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            listOf("lib/x86_64/**", "lib/x86/**"),
+        )
     }
 }
 

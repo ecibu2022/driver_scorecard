@@ -56,7 +56,7 @@ jobs:
           echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
-      - name: Build APKs
+      - name: Build the APK
         env:
           # Optional: crash reporting is off in builds without it.
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
@@ -67,31 +67,27 @@ jobs:
             --dart-define=SENTRY_DSN=$SENTRY_DSN \
             --build-name=${{ steps.version.outputs.name }} \
             --build-number=${{ steps.version.outputs.code }}"
-          flutter build apk $COMMON
-          flutter build apk $COMMON --split-per-abi
+          # One APK for every Android phone: 64-bit and 32-bit ARM. x86_64
+          # (Intel emulators, a few Chromebooks) is left out: it would add
+          # ~10 MB for devices drivers don't use.
+          flutter build apk $COMMON --target-platform android-arm,android-arm64
 
-      - name: Verify signature and collect files
+      - name: Verify signature
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          OUT=build/release-files
-          mkdir -p "$OUT"
-          V=${{ steps.version.outputs.name }}
-          cp build/app/outputs/flutter-apk/app-release.apk "$OUT/driver-scorecard-$V.apk"
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "$OUT/driver-scorecard-$V-$abi.apk"
-          done
-          for f in "$OUT"/*.apk; do "$APKSIGNER" verify --print-certs "$f" | head -3; done
-          (cd "$OUT" && sha256sum *.apk > SHA256SUMS.txt)
-          ls -lh "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
+          APK=build/release-files/driver-scorecard-${{ steps.version.outputs.name }}.apk
+          mkdir -p build/release-files
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | head -3
+          ls -lh "$APK" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # The release holds this one APK only; GitHub shows its SHA-256.
       - uses: softprops/action-gh-release@v2
         with:
-          files: build/release-files/*
+          files: build/release-files/driver-scorecard-${{ steps.version.outputs.name }}.apk
           generate_release_notes: true
           body: |
-            **Install:** download `driver-scorecard-${{ steps.version.outputs.name }}.apk` (works on any phone).
-            The `-arm64-v8a` / `-armeabi-v7a` files are smaller builds for one processor type.
-            Checksums are in `SHA256SUMS.txt`.
+            **Install:** download `driver-scorecard-${{ steps.version.outputs.name }}.apk`. One file for every Android phone (Android 7.0 and later).
 
       - name: Upload symbols to Sentry (readable crash stack traces)
         env:
