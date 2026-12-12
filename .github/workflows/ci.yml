@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - if: matrix.target == 'android'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
 
       # flutter-action's setup script unpacks the SDK with unzip, which the
