@@ -71,8 +71,6 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-
-
   /// The cache is only a copy of server data, so a file this key can't open
   /// (from a version before encryption, or a lost key) is deleted and
   /// rebuilt on the next sync rather than blocking the app.

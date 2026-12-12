@@ -74,17 +74,20 @@ android {
     }
 }
 
-// Release APKs are ARM only (every Android phone is 64-bit or 32-bit ARM;
-// x86_64 would add ~10 MB for emulators and a few Chromebooks). Flutter
-// builds the engine only for the ARM targets, but plugins still bring their
-// own x86_64 libraries: on their own they would make an x86_64 device pick
-// that folder and fail to start, so they are left out too. Debug builds keep
-// every ABI for emulators.
-androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
-        variant.packaging.jniLibs.excludes.addAll(
-            listOf("lib/x86_64/**", "lib/x86/**"),
-        )
+// When x86_64 is not being built (the all-phones APK is ARM only: every
+// Android phone is 64-bit or 32-bit ARM), plugins still bring their own
+// x86_64 libraries. On their own they would make an x86_64 device pick that
+// folder and fail to start without the Flutter engine, so they are left out.
+// A build that targets x86_64 (its own APK, or debug for emulators) keeps
+// them.
+val flutterTargets = (project.findProperty("target-platform") as String?) ?: ""
+if (flutterTargets.isNotEmpty() && !flutterTargets.contains("android-x64")) {
+    androidComponents {
+        onVariants(selector().withBuildType("release")) { variant ->
+            variant.packaging.jniLibs.excludes.addAll(
+                listOf("lib/x86_64/**", "lib/x86/**"),
+            )
+        }
     }
 }
 
