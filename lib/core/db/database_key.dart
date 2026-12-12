@@ -2,7 +2,8 @@ import 'dart:math';
 
 import '../auth/secure_vault.dart';
 
-/// The key that encrypts the on-device cache with SQLCipher.
+/// The key that encrypts the on-device cache (SQLite3 Multiple Ciphers,
+/// ChaCha20-Poly1305).
 ///
 /// 32 random bytes, made on first launch and kept in the platform's secret
 /// store (Android Keystore), never in the database file or in the app.
@@ -29,12 +30,16 @@ class DatabaseKey {
 
   static final _valid = RegExp(r'^[0-9a-f]{64}$');
 
-  /// The SQLCipher statement that unlocks a database with [hex].
+  /// The statements that unlock a database with [hex]: ChaCha20-Poly1305,
+  /// keyed with the 256 random bits as they are.
   ///
-  /// A raw 256-bit key (`x'…'`), so SQLCipher skips its slow password
-  /// stretching: the key is already random.
+  /// Password stretching is turned down to one round: it exists to slow
+  /// down guessing a human password, and a random 256-bit key can't be
+  /// guessed. Stretching would only delay opening the cache at start-up.
   static String pragma(String hex) {
     if (!_valid.hasMatch(hex)) throw ArgumentError('Not a 256-bit hex key.');
-    return "PRAGMA key = \"x'$hex'\";";
+    return "PRAGMA cipher = 'chacha20'; "
+        'PRAGMA kdf_iter = 1; '
+        "PRAGMA hexkey = '$hex';";
   }
 }

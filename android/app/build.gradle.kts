@@ -88,6 +88,13 @@ androidComponents {
     }
 }
 
+// Sentry's native (C/C++) crash module adds ~0.6 MB of native code. The app
+// has no C code of its own, so it is left out: Dart and Java/Kotlin crashes
+// are still reported. Sentry supports running without it.
+configurations.configureEach {
+    exclude(group = "io.sentry", module = "sentry-android-ndk")
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

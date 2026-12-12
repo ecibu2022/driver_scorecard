@@ -52,11 +52,11 @@ void main() {
         () => DatabaseKey.pragma("abc'; DROP TABLE x; --"),
         throwsA(isA<ArgumentError>()),
       );
-      expect(DatabaseKey.pragma('a' * 64), contains("x'${'a' * 64}'"));
+      expect(DatabaseKey.pragma('a' * 64), contains("hexkey = '${'a' * 64}'"));
     });
   });
 
-  group('encrypted cache (SQLCipher)', () {
+  group('encrypted cache (SQLite3 Multiple Ciphers)', () {
     late Directory dir;
     late File file;
     final key = DatabaseKey.pragma('1f' * 32);

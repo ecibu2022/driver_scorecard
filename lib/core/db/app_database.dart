@@ -29,7 +29,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   /// The on-device database, in app-private storage (excluded from backup),
-  /// encrypted with SQLCipher. The key comes from the Keystore ([DatabaseKey]).
+  /// encrypted with SQLite3 Multiple Ciphers. The key comes from the Keystore ([DatabaseKey]).
   factory AppDatabase.open(SecureVault vault) => AppDatabase(
     LazyDatabase(() async {
       final dir = await getApplicationSupportDirectory();
@@ -43,17 +43,35 @@ class AppDatabase extends _$AppDatabase {
     }),
   );
 
-  /// Unlocks [db] with SQLCipher, and refuses to run on a plain SQLite build
-  /// (which would ignore the key and store everything readable).
+  /// Unlocks [db], and refuses to run on a plain SQLite build (which would
+  /// ignore the key and store everything readable). Dart can silently fall
+  /// back to the phone's own SQLite if the bundled library fails to load.
   static void unlock(Database db, String keyPragma) {
+    _requireCipherBuild();
     db.execute(keyPragma);
-    final cipher = db.select('PRAGMA cipher_version;');
-    if (cipher.isEmpty) {
+  }
+
+  static bool _cipherChecked = false;
+
+  /// Asked of an in-memory database, so the answer never depends on the
+  /// cache file or its key.
+  static void _requireCipherBuild() {
+    if (_cipherChecked) return;
+    final probe = sqlite3.openInMemory();
+    try {
+      probe.select('SELECT sqlite3mc_version();');
+      _cipherChecked = true;
+    } on SqliteException {
       throw StateError(
-        'SQLCipher is not linked; refusing an unencrypted cache.',
+        'SQLite3 Multiple Ciphers is not linked; refusing an unencrypted '
+        'cache.',
       );
+    } finally {
+      probe.close();
     }
   }
+
+
 
   /// The cache is only a copy of server data, so a file this key can't open
   /// (from a version before encryption, or a lost key) is deleted and

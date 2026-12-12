@@ -108,7 +108,7 @@ flutter:
 hooks:
   user_defines:
     sqlite3:
-      source: sqlcipher
+      source: sqlite3mc
 
 # Crash-report symbols, uploaded by the release workflow
 # (`dart run sentry_dart_plugin`). Org, project, token and release come from
