@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../core/format/words.dart';
+
 /// Models for `/me` and `/me/performance`.
 ///
 /// Parsing is deliberately tolerant: almost every field can be null, and an
@@ -230,7 +232,8 @@ class Driver extends Equatable {
   factory Driver.fromJson(Map<String, dynamic> json) => Driver(
     displayName: json['display_name'] as String? ?? 'Driver',
     vehicle: json['vehicle'] as String?,
-    vehicleClass: json['vehicle_class'] as String?,
+    // `truck_small` → "Truck small".
+    vehicleClass: apiWords(json['vehicle_class']),
     contract: json['contract'] as String?,
     period: Period.fromJson(json['period']),
     areas: [

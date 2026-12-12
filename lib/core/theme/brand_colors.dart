@@ -20,7 +20,7 @@ class BrandColors {
   static const ink = Color(0xFF1A151E);
   static const inkMuted = Color(0xFF4B4451);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceLow = Color(0xFFF7F5F9);
+  static const surfaceLow = Color(0xFFF4F2EE);
   static const surfaceContainer = Color(0xFFF0EDF3);
   static const outline = Color(0xFFCDC3D3);
 

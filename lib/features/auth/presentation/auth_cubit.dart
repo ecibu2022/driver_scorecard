@@ -49,8 +49,18 @@ class AuthCubit extends Cubit<AuthState> {
   late final StreamSubscription<SessionEvent> _sub;
 
   Future<void> start() async {
-    await _session.restore();
-    final cached = await _cache.read('/me');
+    Object? cached;
+    try {
+      // In parallel: the Keystore and the database open at the same time.
+      final restoring = _session.restore();
+      cached = await _cache.read('/me');
+      await restoring;
+    } catch (_) {
+      // A Keystore or storage error must not leave the app on its launch
+      // screen: ask the driver to sign in instead.
+      emit(state.copyWith(status: AuthStatus.signedOut));
+      return;
+    }
     if (_session.hasSession) {
       emit(state.copyWith(status: AuthStatus.signedIn));
     } else if (cached != null) {

@@ -25,6 +25,12 @@ class DashboardSnapshot {
 
   /// When this phone last got it from the server.
   final DateTime syncedAt;
+
+  /// The areas with records: the driver's own list, or failing that the
+  /// areas the scorecard reports on.
+  List<Area> get recordAreas => driver.areas.isNotEmpty
+      ? driver.areas
+      : [for (final a in performance.areas) a.area];
 }
 
 /// Cache first: [cached] reads instantly from disk, [refresh] asks the

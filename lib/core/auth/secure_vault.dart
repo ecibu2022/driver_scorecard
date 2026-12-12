@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 abstract interface class SecureVault {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
+  Future<void> delete(String key);
   Future<void> deleteAll();
 }
 
@@ -29,6 +30,9 @@ class KeystoreVault implements SecureVault {
       _storage.write(key: key, value: value);
 
   @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+
+  @override
   Future<void> deleteAll() => _storage.deleteAll();
 }
 
@@ -40,6 +44,9 @@ class MemoryVault implements SecureVault {
 
   @override
   Future<void> write(String key, String value) async => values[key] = value;
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
 
   @override
   Future<void> deleteAll() async => values.clear();

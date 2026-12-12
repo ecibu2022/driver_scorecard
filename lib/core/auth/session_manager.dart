@@ -71,8 +71,12 @@ class SessionManager {
   }
 
   Future<void> restore() async {
-    _refreshToken = await _vault.read(_kRefreshToken);
-    final ends = await _vault.read(_kSessionEndsAt);
+    // Both Keystore reads at once: each one is a slow platform call.
+    final [refresh, ends] = await Future.wait([
+      _vault.read(_kRefreshToken),
+      _vault.read(_kSessionEndsAt),
+    ]);
+    _refreshToken = refresh;
     _sessionEndsAt = ends == null ? null : DateTime.tryParse(ends);
   }
 
@@ -123,7 +127,10 @@ class SessionManager {
   }
 
   Future<RefreshResult> _doRefresh() async {
-    final token = _refreshToken;
+    // Read the token from the Keystore, not memory: the background refresh
+    // (BackgroundRefresh) may have rotated it since, and the old one is spent.
+    final token = await _vault.read(_kRefreshToken);
+    _refreshToken = token;
     if (token == null || sessionExpired) {
       await _end();
       return RefreshResult.sessionEnded;
@@ -206,7 +213,10 @@ class SessionManager {
     _accessExpiresAt = null;
     _refreshToken = null;
     _sessionEndsAt = null;
-    await _vault.deleteAll();
+    // Only the session's own entries: the Keystore also holds the key that
+    // encrypts the on-device cache (DatabaseKey).
+    await _vault.delete(_kRefreshToken);
+    await _vault.delete(_kSessionEndsAt);
   }
 
   Future<void> dispose() => _events.close();

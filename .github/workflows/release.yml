@@ -57,9 +57,14 @@ jobs:
           echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
       - name: Build APKs
+        env:
+          # Optional: crash reporting is off in builds without it.
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           COMMON="--release --obfuscate --split-debug-info=build/symbols \
             --extra-gen-snapshot-options=--strip \
+            --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json \
+            --dart-define=SENTRY_DSN=$SENTRY_DSN \
             --build-name=${{ steps.version.outputs.name }} \
             --build-number=${{ steps.version.outputs.code }}"
           flutter build apk $COMMON
@@ -88,9 +93,26 @@ jobs:
             The `-arm64-v8a` / `-armeabi-v7a` files are smaller builds for one processor type.
             Checksums are in `SHA256SUMS.txt`.
 
+      - name: Upload symbols to Sentry (readable crash stack traces)
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          # Must match what the app reports: package@version+build.
+          SENTRY_RELEASE: dev.ecibu.driver_scorecard@${{ steps.version.outputs.name }}+${{ steps.version.outputs.code }}
+          SENTRY_DIST: ${{ steps.version.outputs.code }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$SENTRY_ORG" ] || [ -z "$SENTRY_PROJECT" ]; then
+            echo "Sentry secrets not set: skipping the symbol upload." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          dart run sentry_dart_plugin
+
       - name: Keep obfuscation symbols (for crash stack traces)
         uses: actions/upload-artifact@v4
         with:
           name: debug-symbols-${{ steps.version.outputs.name }}
-          path: build/symbols
+          path: |
+            build/symbols
+            build/app/obfuscation.map.json
           retention-days: 90

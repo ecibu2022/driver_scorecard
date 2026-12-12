@@ -51,6 +51,11 @@ class RetryInterceptor extends Interceptor {
   Duration? _delayFor(DioException err, int attempt) {
     // A stale keep-alive socket: try once more straight away.
     if (isDroppedConnection(err)) return attempt == 0 ? Duration.zero : null;
+    // The first call after the app opens often fails while the radio or
+    // DNS wakes up: one short retry before calling it offline.
+    if (err.type == DioExceptionType.connectionError) {
+      return attempt == 0 ? const Duration(milliseconds: 600) : null;
+    }
     switch (err.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.receiveTimeout:

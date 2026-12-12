@@ -4,6 +4,7 @@ import '../auth/session_manager.dart';
 import '../config/app_config.dart';
 import 'auth_interceptor.dart';
 import 'etag_interceptor.dart';
+import 'pinned_roots.dart';
 import 'response_cache.dart';
 import 'retry_interceptor.dart';
 
@@ -25,7 +26,11 @@ class ApiClient {
   /// never trigger another refresh.
   static Dio auth({HttpClientAdapter? adapter}) {
     final dio = Dio(baseOptions());
-    if (adapter != null) dio.httpClientAdapter = adapter;
+    if (adapter != null) {
+      dio.httpClientAdapter = adapter;
+    } else {
+      PinnedRoots.apply(dio); // only ISRG roots are trusted
+    }
     return dio;
   }
 
@@ -37,7 +42,11 @@ class ApiClient {
     RetryInterceptor? retry,
   }) {
     final dio = Dio(baseOptions());
-    if (adapter != null) dio.httpClientAdapter = adapter;
+    if (adapter != null) {
+      dio.httpClientAdapter = adapter;
+    } else {
+      PinnedRoots.apply(dio); // only ISRG roots are trusted
+    }
     final auth = AuthInterceptor(session)..dio = dio;
     final retrier = (retry ?? RetryInterceptor())..dio = dio;
     dio.interceptors.addAll([auth, EtagInterceptor(cache), retrier]);

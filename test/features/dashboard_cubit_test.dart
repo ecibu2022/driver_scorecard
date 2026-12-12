@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dio/dio.dart';
 import 'package:driver_scorecard/core/auth/secure_vault.dart';
@@ -109,4 +111,21 @@ void main() {
       expect(c.state.failure, isA<OfflineFailure>());
     },
   );
+
+  test('refreshes by itself when the connection comes back', () async {
+    final online = StreamController<bool>();
+    final cubit = DashboardCubit(repo, online: online.stream);
+    addTearDown(() async {
+      await cubit.close();
+      await online.close();
+    });
+    online.add(false);
+    await Future<void>.delayed(Duration.zero);
+    final before = adapter.countPath('/me');
+    final done = cubit.stream.firstWhere((s) => !s.loading);
+    online.add(true);
+    await done.timeout(const Duration(seconds: 5));
+    expect(adapter.countPath('/me'), before + 1);
+    expect(cubit.state.snapshot, isNotNull);
+  });
 }

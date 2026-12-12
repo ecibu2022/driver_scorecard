@@ -91,26 +91,29 @@ void main() {
     expect(sleeps, [const Duration(seconds: 7)]);
   });
 
-  test('does not retry when there is no connection', () async {
-    await build(
-      (o) async => throw DioException.connectionError(
-        requestOptions: o,
-        reason: 'offline',
-      ),
-    );
-
-    await expectLater(
-      dio.get<void>('/me'),
-      throwsA(
-        isA<DioException>().having(
-          (e) => ApiFailure.from(e),
-          'failure',
-          isA<OfflineFailure>(),
+  test(
+    'retries a lost connection once, quickly, then reports offline',
+    () async {
+      await build(
+        (o) async => throw DioException.connectionError(
+          requestOptions: o,
+          reason: 'offline',
         ),
-      ),
-    );
-    expect(sleeps, isEmpty);
-  });
+      );
+
+      await expectLater(
+        dio.get<void>('/me'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => ApiFailure.from(e),
+            'failure',
+            isA<OfflineFailure>(),
+          ),
+        ),
+      );
+      expect(sleeps, [const Duration(milliseconds: 600)]);
+    },
+  );
 
   test('gives up after the retry limit and reports the outage', () async {
     await build(

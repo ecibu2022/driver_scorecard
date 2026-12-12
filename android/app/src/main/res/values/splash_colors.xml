@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The sign-in page's background, so start-up flows straight into it. -->
+    <color name="splash_background">#1E1A23</color>
+</resources>
