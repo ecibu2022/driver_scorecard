@@ -42,7 +42,7 @@ dependencies:
   intl: ^0.20.3
   workmanager: ^0.10.10
   sqlite3: ^3.9.3
-  sentry_flutter: ^10.8.0
+  sentry_flutter: ^10.10.0
   connectivity_plus: ^7.3.2
 
 dev_dependencies:
